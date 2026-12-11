@@ -90,6 +90,39 @@ button{font:inherit;color:inherit;margin:0;-webkit-appearance:none;appearance:no
 .pips i{flex:1;height:8px;border-radius:4px;background:var(--line)}
 .pips i.on{background:var(--mc,var(--green))}
 
+/* Yol haritası: her bölüm dallanan bir yoldur */
+.sect small{margin-left:auto;white-space:nowrap;font-size:14px;font-weight:800;color:var(--muted)}
+.path{position:relative;height:340px;background:#fff;border:2px solid var(--line);border-radius:22px;overflow:hidden}
+.path.off{background:#F1F3F6}
+.pl{position:absolute;top:0;left:0;width:100%;height:100%}
+.pl path{fill:none;stroke:#D5DBE3;stroke-width:6;stroke-linecap:round;stroke-dasharray:1 13;vector-effect:non-scaling-stroke}
+.pl path.on{stroke:var(--green);stroke-dasharray:none}
+.nd{position:absolute;transform:translate(-50%,-50%);width:124px;background:none;border:0;padding:0;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:4px}
+.nd .th{position:relative;width:96px;height:96px;border-radius:50%;background:#fff;border:5px solid var(--line);padding:13px;box-shadow:0 5px 0 var(--line)}
+.nd .th svg{display:block;width:100%;height:100%}
+.nd.open .th{border-color:var(--mc);box-shadow:0 5px 0 var(--mc)}
+.nd.done .th{border-color:var(--green);box-shadow:0 5px 0 var(--green-d)}
+.nd.next .th{animation:pulse 1.1s infinite}
+.nd.lock .th svg{opacity:.2}
+.nd.lock .mn{opacity:.5}
+.nd:active .th{transform:translateY(3px)}
+.nd .bd{position:absolute;right:-9px;top:-9px;font-size:22px}
+.nd .mn{font-size:14px;font-weight:900;white-space:nowrap}
+.nd .pips{width:58px}
+@media (max-width:520px){ .nd{width:104px} .nd .th{width:78px;height:78px;padding:10px} .nd .mn{font-size:13px} }
+
+/* Adım türü etiketi ve renk göstergeleri */
+.stg{display:inline-block;font-size:13px;font-weight:900;color:#fff;background:var(--blue);border-radius:10px;padding:3px 9px;margin-right:8px;vertical-align:middle;white-space:nowrap}
+.chips{display:flex;gap:6px;align-items:center}
+.chip{flex:none;display:block;width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #C9CED6}
+
+/* Karakterini kur: kaydırıcılar */
+.bld .bigprev{width:min(290px,76%)}
+.sl{display:flex;align-items:center;gap:10px;font-weight:900;font-size:15px;margin:12px 0;text-align:left}
+.sl span{flex:none;width:150px}
+.sl input{flex:1;min-width:0;height:34px;accent-color:var(--orange)}
+
 /* Çizime başlama */
 .intro{text-align:center}
 .bigprev{width:min(260px,70%);aspect-ratio:1/1;margin:0 auto 10px;background:#FAFBFD;border:2px solid #EEF1F5;border-radius:22px;padding:12px}
@@ -214,6 +247,8 @@ button{font:inherit;color:inherit;margin:0;-webkit-appearance:none;appearance:no
 <div id="app"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><path id="probe"/></svg>
 
+<!-- İsteğe bağlı, yalnızca bu cihazda duran ek çizimler; dosya yoksa bir şey olmaz -->
+<script src="ozel-logolar.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -245,12 +280,73 @@ function spiral(cx, cy, R, turns){ const p = [], N = turns * 30; for(let i = 0; 
 const ray = k => { const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); return ln(Math.round(200 + 95 * c), Math.round(200 + 95 * s), Math.round(200 + 150 * c), Math.round(200 + 150 * s)); };
 const petal = k => { const a = k * Math.PI / 3 - Math.PI / 2; return cir(Math.round(200 + 62 * Math.cos(a)), Math.round(150 + 62 * Math.sin(a)), 31); };
 
+/* Silindir: üst elips, yanlar, alt yay; ışığa göre açık–orta–koyu üç şerit ve yere düşen gölge */
+function cylParts(cx, y0, y1, rx, ry){
+  const X = u => R1(cx + u * rx), O = u => R1(ry * Math.sqrt(1 - u * u));
+  const band = (a, b) => `M${X(a)},${R1(y0 + O(a))} A${rx},${ry} 0 0,0 ${X(b)},${R1(y0 + O(b))} L${X(b)},${R1(y1 + O(b))} A${rx},${ry} 0 0,1 ${X(a)},${R1(y1 + O(a))} Z`;
+  return {top:ell(cx, y0, rx, ry), sides:[ln(cx - rx, y0, cx - rx, y1), ln(cx + rx, y0, cx + rx, y1)], bottom:`M${cx - rx},${y1} A${rx},${ry} 0 0,0 ${cx + rx},${y1}`,
+          light:band(-1, -.3), mid:band(-.3, .4), dark:band(.4, 1),
+          shadow:`M${cx + rx},${y1} Q${cx + rx + 95},${y1 - 2} ${cx + rx + 88},${y1 + 22} Q${cx + rx + 70},${y1 + 46} ${X(.62)},${R1(y1 + O(.62) + 2)} A${rx},${ry} 0 0,0 ${cx + rx},${y1} Z`};
+}
+const CYL = cylParts(200, 110, 300, 100, 35), MUG = cylParts(170, 130, 310, 85, 28);
+/* Kürk gibi dokular için: bir dairenin kenarına dizilmiş kısa çizgiler */
+const fur = (cx, cy, r, degs, len) => degs.map(g => { const a = g * Math.PI / 180, b = (g + 8) * Math.PI / 180; return ln(R1(cx + (r - 3) * Math.cos(a)), R1(cy + (r - 3) * Math.sin(a)), R1(cx + (r + len) * Math.cos(b)), R1(cy + (r + len) * Math.sin(b))); });
+/* Kulak: bir dairenin, başın dışında kalan yayı (line) ve o yayla baş arasındaki kapalı bölge (fill) */
+function outArc(cx, cy, r, hx, hy, R){
+  const dx = hx - cx, dy = hy - cy, d = Math.hypot(dx, dy), a = (d * d + r * r - R * R) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a));
+  const mx = cx + a * dx / d, my = cy + a * dy / d, p = R1(mx - h * dy / d) + ',' + R1(my + h * dx / d), q = R1(mx + h * dy / d) + ',' + R1(my - h * dx / d);
+  const line = `M${p} A${r},${r} 0 1,1 ${q}`;
+  return {line, fill:`${line} A${R},${R} 0 0,0 ${p} Z`};
+}
+/* Karakterini kur: çocuk kaydırıcılarla yüz parçalarının yerini ayarlar, adımlar o ayara göre üretilir */
+const BUILD = {ey:[-25, 20, 0, 'Gözler: yukarı – aşağı'], es:[34, 66, 48, 'Gözler: yakın – uzak'], ms:[18, 48, 34, 'Ağız: küçük – büyük'], er:[22, 44, 32, 'Kulak: küçük – büyük']};
+function makeFace(P){
+  const ey = 205 + P.ey, es = P.es, m = P.ms, er = P.er, my = Math.max(275, ey + 70);
+  const e1 = outArc(110, 120, er, 200, 220, 115), e2 = outArc(290, 120, er, 200, 220, 115);
+  return [
+    {t:'Karakterinin yuvarlak başını çiz.', p:[cir(200,220,115)]},
+    {t:'Yardımcı çizgiler: ortadan dik, göz hizasından yatay.', k:'yardim', under:true, c:'#93C5FD', w:3, p:[ln(200,110,200,330), ln(90,ey,310,ey)]},
+    {t:'Gözleri yatay çizginin üstüne yerleştir.', p:[cir(200 - es, ey, 13), cir(200 + es, ey, 13)]},
+    {t:'Burnu dik çizginin üstüne çiz.', p:[pg(190, ey + 38, 210, ey + 38, 200, ey + 52)]},
+    {t:'Gülen ağzını çiz.', p:[`M${200 - m},${my} Q200,${R1(my + m * .9)} ${200 + m},${my}`]},
+    {t:'Kulaklarını çiz.', p:[e1.line, e2.line]},
+    {t:'Yüzünü ve kulaklarını boya. Yardımcı çizgiler kaybolacak!', f:[[cir(200,220,115),'#FCD34D'], [e1.fill,'#FBBF24'], [e2.fill,'#FBBF24']]},
+    {t:'Yanaklarına pembe boya.', f:[[cir(200 - es - 18, ey + 45, 15),'#FDA4AF'], [cir(200 + es + 18, ey + 45, 15),'#FDA4AF']]}
+  ];
+}
+
+/* Arma kalkanı: düz çizgili beşgen. shY(x) = kalkanın o x'teki alt kenarı, shStripe(a, b) = a–b arasındaki dikey şerit */
+const SH = pg(90,70,310,70,310,230,200,350,90,230);
+const shY = x => R1(x <= 200 ? 230 + (x - 90) * 12 / 11 : 350 - (x - 200) * 12 / 11);
+const shStripe = (a, b, t = 70) => a < 200 && b > 200 ? pg(a,t,b,t,b,shY(b),200,350,a,shY(a)) : pg(a,t,b,t,b,shY(b),a,shY(a));
+/* Halka: dış daire ile ters yönde çizilmiş iç daire */
+const ring = (x, y, R, r) => cir(x, y, R) + `M${x - r},${y}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
+/* Bir elipsin, x = a–b (ve istenirse y = y0–y1) arasında kalan parçası */
+function ellBox(cx, cy, rx, ry, a, b, y0 = -1e9, y1 = 1e9){
+  a = Math.max(a, cx - rx); b = Math.min(b, cx + rx);
+  const top = [], bot = [], n = Math.max(2, Math.ceil((b - a) / 5));
+  for(let i = 0; i <= n; i++){ const x = a + (b - a) * i / n, o = ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2)); top.push(R1(x), R1(Math.max(y0, cy - o))); bot.unshift(R1(x), R1(Math.min(y1, cy + o))); }
+  return pg(...top, ...bot);
+}
+/* Bir dairenin içinden geçen çapraz bant: iki çizgi (lines) ve aralarındaki bölge (fill) */
+function band(cx, cy, R, deg, h){
+  const f = deg * Math.PI / 180, dx = Math.cos(f), dy = Math.sin(f), L = Math.sqrt(R * R - h * h);
+  const P = (s, t) => R1(cx - s * h * dy + t * L * dx) + ',' + R1(cy + s * h * dx + t * L * dy);
+  return {lines:[`M${P(1,-1)}L${P(1,1)}`, `M${P(-1,-1)}L${P(-1,1)}`], fill:`M${P(1,-1)}L${P(1,1)}A${R},${R} 0 0,0 ${P(-1,1)}L${P(-1,-1)}A${R},${R} 0 0,0 ${P(1,-1)}Z`};
+}
+const MOON = 'M222,145 A62,62 0 1,0 222,245 A54,54 0 1,1 222,145 Z';
+
+/* need = bölümün açılması için bitirilmiş olması gereken farklı çizim sayısı */
 const UNITS = [
-  {id:'u1', name:'Çizgi Oyunları',      icon:'✏️', color:'#1CB0F6'},
-  {id:'u2', name:'Kolay Çizimler',      icon:'🌟', color:'#FFC800'},
-  {id:'u3', name:'Hayvanlar',           icon:'🐾', color:'#58CC02'},
-  {id:'u4', name:'Taşıtlar ve Yapılar', icon:'🚀', color:'#CE82FF'},
-  {id:'u5', name:'Blok Dünyası',        icon:'🧱', color:'#14B8A6'}
+  {id:'u1', name:'Çizgi Oyunları',        icon:'✏️', color:'#1CB0F6', need:0},
+  {id:'u2', name:'Kolay Çizimler',        icon:'🌟', color:'#FFC800', need:0},
+  {id:'u3', name:'Hayvanlar',             icon:'🐾', color:'#58CC02', need:3},
+  {id:'u4', name:'Taşıtlar ve Yapılar',   icon:'🚀', color:'#CE82FF', need:5},
+  {id:'u5', name:'Blok Dünyası',          icon:'🧱', color:'#14B8A6', need:5},
+  {id:'u8', name:'Futbol: Türkiye Renkleri', icon:'⚽', color:'#EF4444', need:3},
+  {id:'u9', name:'Futbol: Avrupa Renkleri',  icon:'🏆', color:'#0EA5E9', need:5},
+  {id:'u6', name:'3 Boyutlu Şekiller',    icon:'🧊', color:'#6366F1', need:8},
+  {id:'u7', name:'Işık, Gölge ve Doku',   icon:'🎨', color:'#EC4899', need:12}
 ];
 const DRAWINGS = [
   /* --- Çizgi Oyunları: temel el becerileri --- */
@@ -279,28 +375,36 @@ const DRAWINGS = [
   {id:'balon', u:'u2', name:'Balon', steps:[
     {t:'Yumurta gibi bir balon çiz.', p:[ell(200,150,90,110)]},
     {t:'Altına küçük bir üçgen çiz.', p:[pg(200,260,188,281,212,281)]},
-    {t:'Dalgalı ipini çiz.', p:['M200,281 Q226,310 200,336 Q174,362 200,392']}]},
+    {t:'Dalgalı ipini çiz.', p:['M200,281 Q226,310 200,336 Q174,362 200,392']},
+    {t:'Balonu kırmızıya boya.', f:[[ell(200,150,90,110),'#EF4444'], [pg(200,260,188,281,212,281),'#B91C1C']]},
+    {t:'Sol üstüne parlak bir ışık boya.', k:'isik', f:[[ell(160,105,15,25),'#FECACA']]}]},
   {id:'gunes', u:'u2', name:'Güneş', steps:[
     {t:'Ortaya bir daire çiz.', p:[cir(200,200,75)]},
     {t:'Dört düz ışın çiz.', p:[ray(0), ray(2), ray(4), ray(6)]},
     {t:'Aralarına dört ışın daha çiz.', p:[ray(1), ray(3), ray(5), ray(7)]},
-    {t:'Güneşe gülen bir yüz yap.', p:[cir(178,188,7), cir(222,188,7), 'M168,212 Q200,245 232,212']}]},
+    {t:'Güneşe gülen bir yüz yap.', p:[cir(178,188,7), cir(222,188,7), 'M168,212 Q200,245 232,212']},
+    {t:'Güneşi sarıya boya.', f:[[cir(200,200,75),'#FACC15']]}]},
   {id:'elma', u:'u2', name:'Elma', steps:[
     {t:'Elmanın gövdesini çiz.', p:['M200,140 C150,105 80,140 85,220 C90,300 150,345 200,320 C250,345 310,300 315,220 C320,140 250,105 200,140Z']},
     {t:'Sapını çiz.', p:['M200,140 Q205,105 225,85']},
-    {t:'Bir de yaprak ekle.', p:['M212,112 Q250,80 285,100 Q255,130 212,112Z']}]},
+    {t:'Bir de yaprak ekle.', p:['M212,112 Q250,80 285,100 Q255,130 212,112Z']},
+    {t:'Elmayı kırmızıya, yaprağını yeşile boya.', f:[['M200,140 C150,105 80,140 85,220 C90,300 150,345 200,320 C250,345 310,300 315,220 C320,140 250,105 200,140Z','#EF4444'], ['M212,112 Q250,80 285,100 Q255,130 212,112Z','#22C55E']]},
+    {t:'Sol tarafına parlak bir ışık boya.', k:'isik', f:[[ell(140,200,13,28),'#FECACA']]}]},
   {id:'balik', u:'u2', name:'Balık', steps:[
     {t:'Balığın gövdesini çiz.', p:[ell(180,200,110,70)]},
     {t:'Kuyruğuna bir üçgen çiz.', p:[pg(290,200,360,145,360,255)]},
     {t:'Gözünü ve gülen ağzını çiz.', p:[cir(125,180,10), 'M82,215 Q100,235 125,225']},
     {t:'Yüzgeçlerini çiz.', p:['M160,131 Q200,85 235,140', 'M150,160 Q175,200 150,240']},
-    {t:'Baloncuklar çıkarsın.', p:[cir(45,130,12), cir(30,90,8)]}]},
+    {t:'Baloncuklar çıkarsın.', p:[cir(45,130,12), cir(30,90,8)]},
+    {t:'Balığı turuncuya boya.', f:[[ell(180,200,110,70),'#FB923C'], [pg(290,200,360,145,360,255),'#EA580C']]}]},
   {id:'cicek', u:'u2', name:'Çiçek', steps:[
     {t:'Çiçeğin ortasını çiz.', p:[cir(200,150,30)]},
     {t:'Üç yaprak çiz.', p:[petal(0), petal(2), petal(4)]},
     {t:'Aralarına üç yaprak daha çiz.', p:[petal(1), petal(3), petal(5)]},
     {t:'Sapını çiz.', p:['M200,243 Q188,315 200,388']},
-    {t:'Sapına iki yeşil yaprak ekle.', p:['M196,315 Q150,275 118,298 Q150,335 196,315Z', 'M200,345 Q250,305 282,328 Q250,365 200,345Z']}]},
+    {t:'Sapına iki yeşil yaprak ekle.', p:['M196,315 Q150,275 118,298 Q150,335 196,315Z', 'M200,345 Q250,305 282,328 Q250,365 200,345Z']},
+    {t:'Çiçeğin yapraklarını pembeye boya.', f:[0,1,2,3,4,5].map(k => [petal(k),'#F472B6'])},
+    {t:'Ortasını sarıya, sapındaki yaprakları yeşile boya.', f:[[cir(200,150,30),'#FACC15'], ['M196,315 Q150,275 118,298 Q150,335 196,315Z','#22C55E'], ['M200,345 Q250,305 282,328 Q250,365 200,345Z','#22C55E']]}]},
 
   /* --- Hayvanlar --- */
   {id:'kedi', u:'u3', name:'Kedi', steps:[
@@ -398,10 +502,165 @@ const DRAWINGS = [
     {t:'İki yana kollarını çiz.', p:[ln(150,145,105,145,105,265,150,265), ln(250,145,295,145,295,265,250,265)]},
     {t:'Bacaklarını çiz.', p:[ln(150,270,150,385,250,385,250,270), ln(200,270,200,385)]},
     {t:'Kare gözlerini ve ağzını çiz.', p:[pg(170,75,190,75,190,95,170,95), pg(210,75,230,75,230,95,210,95), ln(180,116,220,116)]},
-    {t:'Saçını bir çizgiyle ayır.', p:[ln(150,62,250,62)]}]}
+    {t:'Saçını bir çizgiyle ayır.', p:[ln(150,62,250,62)]}]},
+
+  /* --- Futbol armaları: kulüp renklerinde özgün armalar (gerçek kulüp logoları değildir) --- */
+  {id:'sarikirmizi', u:'u8', name:'Sarı-Kırmızı Arma', steps:[
+    {t:'Kalkanı çiz: üstü düz, altı sivri.', p:[SH]},
+    {t:'Ortasına bir yıldız çiz.', p:[star(200,190,55)]},
+    {t:'Yıldızın üstünden ve altından ortayı çiz.', p:[ln(200,70,200,135), ln(200,215,200,350)]},
+    {t:'Sol yarıyı sarıya, sağ yarıyı kırmızıya boya.', f:[[shStripe(90,200),'#FACC15'], [shStripe(200,310),'#DC2626']]},
+    {t:'Yıldızı beyaza boya.', f:[[star(200,190,55),'#FFFFFF']]}]},
+  {id:'sarilacivert', u:'u8', name:'Sarı-Lacivert Arma', steps:[
+    {t:'Kocaman bir daire çiz.', p:[cir(200,200,150)]},
+    {t:'İçine iki yatay çizgi çiz.', p:[ln(58.6,150,341.4,150), ln(58.6,250,341.4,250)]},
+    {t:'Ortaya bir yıldız çiz.', p:[star(200,200,40)]},
+    {t:'Üstü ve altı laciverte boya.', f:[['M58.6,150 A150,150 0 0,1 341.4,150 Z','#1E3A8A'], ['M341.4,250 A150,150 0 0,1 58.6,250 Z','#1E3A8A']]},
+    {t:'Ortadaki şeridi sarıya boya.', f:[['M58.6,150 L341.4,150 A150,150 0 0,1 341.4,250 L58.6,250 A150,150 0 0,1 58.6,150 Z','#FACC15']]},
+    {t:'Yıldızı laciverte boya.', f:[[star(200,200,40),'#1E3A8A']]}]},
+  {id:'siyahbeyaz', u:'u8', name:'Siyah-Beyaz Arma', steps:[
+    {t:'Kalkanı çiz.', p:[SH]},
+    {t:'Yukarıdan aşağı iki çizgi indir.', p:[ln(163,70,163,shY(163)), ln(237,70,237,shY(237))]},
+    {t:'Ortadaki şeride bir yıldız çiz.', p:[star(200,170,28)]},
+    {t:'İki yandaki şeritleri siyaha boya.', f:[[shStripe(90,163),'#1F2937'], [shStripe(237,310),'#1F2937']]},
+    {t:'Yıldızı da siyaha boya.', f:[[star(200,170,28),'#1F2937']]}]},
+  {id:'bordomavi', u:'u8', name:'Bordo-Mavi Arma', steps:[
+    {t:'Kalkanı çiz.', p:[SH]},
+    {t:'Ortasına bir top çiz.', p:[cir(200,150,40)]},
+    {t:'Köşeden köşeye çapraz çizgi çiz, topun üstünden geçme.', p:[ln(310,70,232.4,126.5), ln(167.6,173.5,90,230)]},
+    {t:'Üst parçayı bordoya, alt parçayı maviye boya.', f:[[pg(90,70,310,70,90,230),'#881337'], [pg(310,70,310,230,200,350,90,230),'#38BDF8']]},
+    {t:'Topu beyaza boya.', f:[[cir(200,150,40),'#FFFFFF']]},
+    {t:'Topun desenini çiz: bir beşgen ve beş kısa çizgi.', k:'doku', c:'#1F2937', w:5, p:[pg(200,135,214.3,145.4,208.8,162.1,191.2,162.1,185.7,145.4), ln(200,135,200,110), ln(214.3,145.4,238,137.6), ln(208.8,162.1,223.5,182.4), ln(191.2,162.1,176.5,182.4), ln(185.7,145.4,162,137.6)]}]},
+  {id:'ayyildiz', u:'u8', name:'Ay Yıldızlı Arma', steps:[
+    {t:'Kalkanı çiz.', p:[SH]},
+    {t:'İçine bir hilal çiz: büyük bir yay, içinde küçük bir yay.', p:[MOON]},
+    {t:'Hilalin yanına bir yıldız çiz.', p:[star(258,195,26)]},
+    {t:'Kalkanı kırmızıya boya.', f:[[SH,'#DC2626']]},
+    {t:'Ayı ve yıldızı beyaza boya.', f:[[MOON,'#FFFFFF'], [star(258,195,26),'#FFFFFF']]}]},
+
+  {id:'kirmizimavi', u:'u9', name:'Kırmızı-Mavi Çizgili Arma', steps:[
+    {t:'Kalkanı çiz.', p:[SH]},
+    {t:'Yukarıdan aşağı üç çizgi indir.', p:[ln(145,70,145,shY(145)), ln(200,70,200,350), ln(255,70,255,shY(255))]},
+    {t:'Birinci ve üçüncü şeridi maviye boya.', f:[[shStripe(90,145),'#1D4ED8'], [shStripe(200,255),'#1D4ED8']]},
+    {t:'Kalan şeritleri kırmızıya boya.', f:[[shStripe(145,200),'#BE123C'], [shStripe(255,310),'#BE123C']]}]},
+  {id:'tacli', u:'u9', name:'Taçlı Altın Arma', steps:[
+    {t:'Büyük bir daire çiz.', p:[cir(200,225,120)]},
+    {t:'İçine bir daire daha çiz.', p:[cir(200,225,88)]},
+    {t:'Tepesine sivri uçlu bir taç çiz.', p:[pg(140,108,122,40,167,78,200,30,233,78,278,40,260,108)]},
+    {t:'Ortasına bir yıldız çiz.', p:[star(200,225,45)]},
+    {t:'Büyük daireyi ve tacı altın sarısına boya.', f:[[cir(200,225,120),'#EAB308'], [pg(140,108,122,40,167,78,200,30,233,78,278,40,260,108),'#FACC15']]},
+    {t:'İç daireyi beyaza boya.', f:[[cir(200,225,88),'#FFFFFF']]},
+    {t:'Yıldızı maviye boya.', f:[[star(200,225,45),'#1D4ED8']]}]},
+  {id:'baklava', u:'u9', name:'Baklavalı Arma', steps:[
+    {t:'Kocaman bir daire çiz.', p:[cir(200,200,150)]},
+    {t:'İçine büyük bir baklava çiz.', p:[pg(200,90,310,200,200,310,90,200)]},
+    {t:'Onun da içine küçük bir baklava çiz.', p:[pg(200,150,250,200,200,250,150,200)]},
+    {t:'Daireyi kırmızıya boya.', f:[[cir(200,200,150),'#DC2626']]},
+    {t:'Büyük baklavayı beyaza boya.', f:[[pg(200,90,310,200,200,310,90,200),'#FFFFFF']]},
+    {t:'Küçük baklavayı maviye boya.', f:[[pg(200,150,250,200,200,250,150,200),'#2563EB']]}]},
+  {id:'kirmizisiyah', u:'u9', name:'Kırmızı-Siyah Arma', steps:[
+    {t:'Kalkanı çiz.', p:[SH]},
+    {t:'İçine iki yatay çizgi çiz.', p:[ln(90,150,310,150), ln(90,230,310,230)]},
+    {t:'En üste bir yıldız çiz.', p:[star(200,112,30)]},
+    {t:'Üstü ve altı kırmızıya boya.', f:[[pg(90,70,310,70,310,150,90,150),'#DC2626'], [pg(90,230,310,230,200,350),'#DC2626']]},
+    {t:'Ortadaki şeridi siyaha boya.', f:[[pg(90,150,310,150,310,230,90,230),'#1F2937']]},
+    {t:'Yıldızı beyaza boya.', f:[[star(200,112,30),'#FFFFFF']]}]},
+  {id:'gokmavisi', u:'u9', name:'Gök Mavisi Arma', steps:[
+    {t:'Kalkanı çiz.', p:[SH]},
+    {t:'İçine V şeklinde bir çizgi çiz.', p:[ln(90,110,200,190,310,110)]},
+    {t:'Altına bir V daha çiz.', p:[ln(90,170,200,250,310,170)]},
+    {t:'Üstü ve altı gök mavisine boya.', f:[[pg(90,70,310,70,310,110,200,190,90,110),'#38BDF8'], [pg(90,170,200,250,310,170,310,230,200,350,90,230),'#38BDF8']]},
+    {t:'Ortadaki V şeridini laciverte boya.', f:[[pg(90,110,200,190,310,110,310,170,200,250,90,170),'#1E3A8A']]}]},
+
+  /* --- 3 Boyutlu Şekiller: ışık soldan ve yukarıdan gelir; açık, orta ve koyu tonlar hacim verir --- */
+  {id:'kup3b', u:'u6', name:'Işıklı Küp', steps:[
+    {t:'Üste yatık bir baklava çiz.', p:[pg(200,70,320,130,200,190,80,130)]},
+    {t:'Köşelerden aşağı üç çizgi indir.', p:[ln(80,130,80,270), ln(200,190,200,330), ln(320,130,320,270)]},
+    {t:'Alttan birleştir.', p:[ln(80,270,200,330,320,270)]},
+    {t:'Işık yukarıdan geliyor: üst yüzü en açık renge boya.', k:'isik', f:[[pg(200,70,320,130,200,190,80,130),'#BFDBFE']]},
+    {t:'Sol yüzü orta tonda boya.', f:[[pg(80,130,200,190,200,330,80,270),'#60A5FA']]},
+    {t:'Sağ yüz ışık almıyor: en koyu tonla boya.', k:'golge', f:[[pg(200,190,320,130,320,270,200,330),'#1D4ED8']]},
+    {t:'Yere düşen gölgesini boya.', k:'golge', f:[[pg(200,330,320,270,388,300,268,362),'#CBD5E1']]}]},
+  {id:'silindir', u:'u6', name:'Silindir Kutu', steps:[
+    {t:'Üste basık bir elips çiz.', p:[CYL.top]},
+    {t:'İki yandan aşağı düz çizgi indir.', p:CYL.sides},
+    {t:'Alttan bir yay ile birleştir.', p:[CYL.bottom]},
+    {t:'Üst yüzü en açık renge boya.', k:'isik', f:[[CYL.top,'#DCFCE7']]},
+    {t:'Işık soldan geliyor: sol şerit açık, orta şerit orta tonda.', k:'isik', f:[[CYL.light,'#86EFAC'], [CYL.mid,'#22C55E']]},
+    {t:'Sağ taraf gölgede: koyu boya.', k:'golge', f:[[CYL.dark,'#15803D']]},
+    {t:'Yere düşen gölgesini boya.', k:'golge', f:[[CYL.shadow,'#CBD5E1']]}]},
+  {id:'top', u:'u6', name:'Top', steps:[
+    {t:'Kocaman bir daire çiz.', p:[cir(200,190,120)]},
+    {t:'Topun hepsini turuncuya boya.', f:[[cir(200,190,120),'#FB923C']]},
+    {t:'Işık sol üstten geliyor: sağ alt kenarı koyu boya.', k:'golge', f:[['M285,105 A120,120 0 0,1 115,275 A150,150 0 0,0 285,105 Z','#C2410C']]},
+    {t:'Sol üste parlak bir ışık lekesi boya.', k:'isik', f:[[ell(152,138,30,20),'#FFEDD5']]},
+    {t:'Yere gölgesini boya. Artık yuvarlak bir top!', k:'golge', f:[[ell(245,332,105,16),'#CBD5E1']]}]},
+  {id:'piramit', u:'u6', name:'Piramit', steps:[
+    {t:'Büyük bir üçgen çiz, altı açık kalsın.', p:[ln(70,300,200,60,350,280)]},
+    {t:'Tepeden aşağı bir çizgi indir.', p:[ln(200,60,230,340)]},
+    {t:'Alttan birleştir.', p:[ln(70,300,230,340,350,280)]},
+    {t:'Işık alan sol yüzü açık sarıya boya.', k:'isik', f:[[pg(70,300,200,60,230,340),'#FDE68A']]},
+    {t:'Sağ yüz gölgede: koyu boya.', k:'golge', f:[[pg(200,60,350,280,230,340),'#D97706']]},
+    {t:'Yere düşen gölgesini boya.', k:'golge', f:[[pg(230,340,350,280,396,312,300,372),'#CBD5E1']]},
+    {t:'Taş dokusu: sol yüze çizgiler çiz.', k:'doku', c:'#92400E', w:4, p:[ln(102.5,240,222.5,270), ln(135,180,215,200), ln(167.5,120,207.5,130)]}]},
+  {id:'kupa', u:'u6', name:'Kupa', steps:[
+    {t:'Üste basık bir elips çiz.', p:[MUG.top]},
+    {t:'Yanlarını ve altını çiz.', p:[MUG.sides[0], MUG.sides[1], MUG.bottom]},
+    {t:'Kulpunu çiz: iç içe iki yay.', p:['M255,165 C335,160 335,285 255,280', 'M255,192 C300,192 300,253 255,253']},
+    {t:'İçindeki sıcak çikolatayı boya.', f:[[MUG.top,'#92400E']]},
+    {t:'Işık soldan geliyor: sol şerit açık, orta şerit orta tonda.', k:'isik', f:[[MUG.light,'#BFDBFE'], [MUG.mid,'#60A5FA']]},
+    {t:'Sağ tarafı ve kulpu koyu boya.', k:'golge', f:[[MUG.dark,'#2563EB'], ['M255,165 C335,160 335,285 255,280 L255,253 C300,253 300,192 255,192 Z','#2563EB']]},
+    {t:'Yere düşen gölgesini boya.', k:'golge', f:[[MUG.shadow,'#CBD5E1']]},
+    {t:'Buhar çiz: dalgalı ince çizgiler.', k:'doku', c:'#94A3B8', w:4, p:['M150,100 Q135,80 150,60 Q165,40 150,22', 'M195,100 Q180,80 195,60 Q210,40 195,22']}]},
+
+  /* --- Işık, Gölge ve Doku: taslak → renk → ışık ve gölge → doku --- */
+  {id:'agac', u:'u7', name:'Ağaç', steps:[
+    {t:'Ağacın yuvarlak tepesini çiz.', p:[cir(200,160,105)]},
+    {t:'Gövdesini çiz.', p:[ln(180,262,175,370,225,370,220,262)]},
+    {t:'Tepeyi yeşile, gövdeyi kahverengiye boya.', f:[[cir(200,160,105),'#4ADE80'], [pg(180,262,175,370,225,370,220,262),'#B45309']]},
+    {t:'Işık sol üstten geliyor: sağ alt tarafları koyu boya.', k:'golge', f:[['M274,86 A105,105 0 0,1 126,234 A131,131 0 0,0 274,86 Z','#16A34A'], [pg(200,264,220,262,225,370,200,370),'#78350F']]},
+    {t:'Sol üste parlak bir ışık boya.', k:'isik', f:[[ell(150,110,30,20),'#BBF7D0']]},
+    {t:'Yaprak dokusu: küçük kıvrımlar çiz.', k:'doku', c:'#166534', w:5, p:['M140,150 q12,14 24,0', 'M190,120 q12,14 24,0', 'M215,175 q12,14 24,0', 'M160,205 q12,14 24,0', 'M245,130 q12,14 24,0']},
+    {t:'Kabuk dokusu: gövdeye kısa çizgiler çiz.', k:'doku', c:'#451A03', w:4, p:[ln(188,285,186,315), ln(207,300,208,340), ln(192,335,190,360)]},
+    {t:'Yere düşen gölgesini boya.', k:'golge', f:[[ell(300,372,70,10),'#CBD5E1']]}]},
+  {id:'ev3b', u:'u7', name:'3 Boyutlu Ev', steps:[
+    {t:'Ön duvarı çiz: hafif eğik bir dörtgen.', p:[pg(80,210,220,230,220,360,80,340)]},
+    {t:'Yan duvarı ekle, ev derinlik kazansın.', p:[ln(220,230,330,205,330,325,220,360)]},
+    {t:'Ön tarafa üçgen çatı çiz.', p:[ln(80,210,150,120,220,230)]},
+    {t:'Çatıyı arkaya doğru uzat.', p:[ln(150,120,262,100,330,205)]},
+    {t:'Kapıyı ve yan pencereyi çiz.', p:[ln(130,347,130,282,170,288,170,353), pg(255,250,300,240,300,280,255,292)]},
+    {t:'Işık alan ön yüzleri açık renge boya.', k:'isik', f:[[pg(80,210,220,230,220,360,80,340),'#FDE68A'], [pg(80,210,150,120,220,230),'#F87171']]},
+    {t:'Yan yüzler gölgede: koyu boya.', k:'golge', f:[[pg(220,230,330,205,330,325,220,360),'#F59E0B'], [pg(150,120,262,100,330,205,220,230),'#B91C1C']]},
+    {t:'Kapıyı ve pencereyi boya.', f:[[pg(130,347,130,282,170,288,170,353),'#92400E'], [pg(255,250,300,240,300,280,255,292),'#93C5FD']]},
+    {t:'Yere düşen gölgesini boya.', k:'golge', f:[[pg(220,360,330,325,392,345,285,384),'#CBD5E1']]}]},
+  {id:'karakter', u:'u7', name:'Karakterini Kur', make:makeFace, steps:makeFace({ey:0, es:48, ms:34, er:32})},
+  {id:'panda', u:'u7', name:'Panda', steps:[
+    {t:'Pandanın yuvarlak başını çiz.', p:[cir(200,215,120)]},
+    {t:'İki yuvarlak kulak çiz.', p:['M101,148 A45,45 0 1,1 160,102', 'M240,102 A45,45 0 1,1 299,148']},
+    {t:'Göz çevresine iki oval çiz.', p:[ell(152,205,30,38), ell(248,205,30,38)]},
+    {t:'Burnunu ve ağzını çiz.', p:[pg(188,262,212,262,200,276), 'M200,276 Q186,296 170,286', 'M200,276 Q214,296 230,286']},
+    {t:'Kulakları, göz çevresini ve burnu koyu boya.', f:[['M101,148 A45,45 0 1,1 160,102 A120,120 0 0,0 101,148 Z','#374151'], ['M240,102 A45,45 0 1,1 299,148 A120,120 0 0,0 240,102 Z','#374151'], [ell(152,205,30,38),'#374151'], [ell(248,205,30,38),'#374151'], [pg(188,262,212,262,200,276),'#374151']]},
+    {t:'Gözlerini beyaza boya, canlansın.', k:'isik', f:[[cir(156,203,12),'#FFFFFF'], [cir(244,203,12),'#FFFFFF']]},
+    {t:'Göz bebeklerini çiz.', w:7, p:[cir(158,204,4), cir(246,204,4)]},
+    {t:'Işık soldan geliyor: sağ yanağı griye boya.', k:'golge', f:[['M285,130 A120,120 0 0,1 285,300 Q272,215 285,130Z','#D1D5DB']]},
+    {t:'Kürk dokusu: kenarlara kısa çizgiler çiz.', k:'doku', c:'#6B7280', w:5, p:fur(200,215,120,[355,20,50,80,100,130,160,185],22)}]}
 ];
+if(typeof window.PP_EXTRA === 'function') window.PP_EXTRA({UNITS, DRAWINGS, R1, cir, ell, ln, pg, rr, star, ring, ellBox, band, SH, shY, shStripe});
 const DRW = Object.fromEntries(DRAWINGS.map(d => [d.id, d]));
 const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));
+/* Yol: her bölümde ilk çizimden sonra yol ikiye ayrılır. GRAPH = sütunlar, PAR = bir çizimi açan önceki çizim(ler) */
+const PAR = {}, GRAPH = {};
+UNITS.forEach(u => {
+  const L = DRAWINGS.filter(d => d.u === u.id), cols = [[L[0]]];
+  for(let i = 1; i < L.length; i += 2) cols.push(L.slice(i, i + 2));
+  for(let c = 1; c < cols.length; c++){
+    const P = cols[c - 1], C = cols[c];
+    C.forEach((d, j) => { PAR[d.id] = C.length === 1 || P.length === 1 ? P.map(x => x.id) : [P[j].id]; });
+  }
+  GRAPH[u.id] = cols;
+});
+const STAGE = {cizgi:'✏️ Çizgi', renk:'🎨 Renk', isik:'✨ Işık', golge:'🌗 Gölge', doku:'〰️ Doku', yardim:'📐 Yardımcı çizgi'};
+const BRUSH_W = 30;                  // boyama adımlarındaki fırça kalınlığı
 
 /* Seviyeler: aynı çizim üç ayrı yardımla çizilir.
    tol = çizginin kılavuza ne kadar yakın olması gerektiği (400'lük kutuda birim),
@@ -420,6 +679,17 @@ const SIZES = [12, 24, 44];
 const probe = document.getElementById('probe');
 const smpCache = {};
 /* Bir yolu eşit aralıklı noktalara böler (hem gösterim animasyonu hem puanlama için) */
+/* Boyama adımı için: bölgenin içine düzenli aralıklarla nokta serper */
+const hit2d = document.createElement('canvas').getContext('2d');
+const fillCache = {};
+function fillSamples(d){
+  if(fillCache[d]) return fillCache[d];
+  const pts = samplePath(d).pts, xs = pts.map(p => p.x), ys = pts.map(p => p.y), P = new Path2D(d), out = [];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  for(let y = y0 + 4; y < y1; y += 9) for(let x = x0 + 4; x < x1; x += 9) if(hit2d.isPointInPath(P, x, y)) out.push({x, y});
+  if(!out.length) out.push({x:(x0 + x1) / 2, y:(y0 + y1) / 2});
+  return fillCache[d] = out;
+}
 function samplePath(d){
   if(smpCache[d]) return smpCache[d];
   probe.setAttribute('d', d);
@@ -428,14 +698,19 @@ function samplePath(d){
   return smpCache[d] = {pts, len};
 }
 const SVG_ATTR = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
-function thumbSVG(d){
-  return `<svg viewBox="0 0 400 400"><g ${SVG_ATTR} stroke="#3C3C3C" stroke-width="9">${d.steps.map(s => s.p.map(p => `<path d="${p}"/>`).join('')).join('')}</g></svg>`;
+/* Bitmiş resim: önce renkler, üstüne çizgiler. guide = yardımcı çizgileri de göster */
+function thumbSVG(d, guide){
+  const fills = d.steps.map(s => !s.f ? '' : s.f.map(([p, c]) => `<path d="${p}" fill="${c}"/>`).join('')).join('');
+  const lines = d.steps.map(s => !s.p || (s.under && !guide) ? '' : `<g${s.c ? ` stroke="${s.c}"` : ''}${s.w ? ` stroke-width="${s.w}"` : ''}>${s.p.map(p => `<path d="${p}"/>`).join('')}</g>`).join('');
+  return `<svg viewBox="0 0 400 400">${fills}<g ${SVG_ATTR} stroke="#3C3C3C" stroke-width="9">${lines}</g></svg>`;
 }
 /* Küçük örnek resim: çizilenler gri, sıradaki adım turuncu */
 function refSVG(d, cur, grid){
   const g = grid ? `<g stroke="#D6E6F5" stroke-width="2">${[100,200,300].map(v => `<path d="M${v},0V400M0,${v}H400"/>`).join('')}</g>` : '';
-  const body = d.steps.map((s, i) => i > cur ? '' : `<g stroke="${i === cur ? '#FF9600' : '#9AA3AF'}" stroke-width="${i === cur ? 12 : 9}">${s.p.map(p => `<path d="${p}"/>`).join('')}</g>`).join('');
-  return `<svg viewBox="0 0 400 400">${g}<g ${SVG_ATTR}>${body}</g></svg>`;
+  const hidden = (s, i) => s.under && d.steps.some((t, j) => j > i && j <= cur && t.f);   // boyanınca kaybolan yardımcı çizgi
+  const fills = d.steps.map((s, i) => i > cur || !s.f ? '' : s.f.map(([p, c]) => `<path d="${p}" fill="${c}"${i === cur ? ' stroke="#FF9600" stroke-width="8" stroke-dasharray="14 10"' : ''}/>`).join('')).join('');
+  const body = d.steps.map((s, i) => i > cur || !s.p || hidden(s, i) ? '' : `<g stroke="${i === cur ? '#FF9600' : s.c || '#9AA3AF'}" stroke-width="${i === cur ? Math.max(12, s.w || 0) : s.w || 9}">${s.p.map(p => `<path d="${p}"/>`).join('')}</g>`).join('');
+  return `<svg viewBox="0 0 400 400">${g}${fills}<g ${SVG_ATTR}>${body}</g></svg>`;
 }
 
 /* ---------- 3) Kayıt ve ilerleme ---------- */
@@ -479,10 +754,14 @@ function bumpStreak(){
 const peek = id => S.draw[id] || blankRec();
 const recOf = id => S.draw[id] || (S.draw[id] = blankRec());
 const mastered = id => peek(id).best[MAX_LEVEL] >= 2;
-/* Her bölümün ilk çizimi açıktır; sonrakiler bir önceki çizilince açılır */
-function prevInUnit(d){ const i = DRAWINGS.indexOf(d), p = DRAWINGS[i - 1]; return p && p.u === d.u ? p : null; }
-function nextInUnit(d){ const i = DRAWINGS.indexOf(d), n = DRAWINGS[i + 1]; return n && n.u === d.u ? n : null; }
-function isOpen(d){ if(S.settings.unlockAll) return true; const p = prevInUnit(d); return !p || peek(p.id).done > 0; }
+/* Bölüm, yeterince çizim bitince açılır; bölümün içinde bir çizim, yolda kendisinden önceki çizimlerden biri bitince açılır */
+const doneCount = () => DRAWINGS.filter(d => peek(d.id).done).length;
+const unitOpen = u => S.settings.unlockAll || doneCount() >= (u.need || 0) || DRAWINGS.some(d => d.u === u.id && peek(d.id).done);   // içinde bitmiş çizim olan bölüm kapanmaz
+function isOpen(d){
+  if(S.settings.unlockAll) return true;
+  if(!unitOpen(UNIT[d.u])) return false;
+  const p = PAR[d.id]; return !p || p.some(id => peek(id).done > 0);
+}
 /* Günün çizimi: önce hiç çizilmemiş açık çizim, yoksa ustalaşılmamış ve en uzun süredir çizilmeyen */
 function todaysPick(){
   const open = DRAWINGS.filter(isOpen), fresh1 = open.find(d => !peek(d.id).done);
@@ -564,19 +843,26 @@ function renderSetup(){
   </div></div>`;
 }
 
-function cardHTML(d, color){
-  const r = peek(d.id), open = isOpen(d);
-  const label = !open ? 'Kilitli' : mastered(d.id) ? 'Usta 👑' : r.done ? 'Seviye ' + r.lvl : 'Yeni';
-  return `<button class="mod${open ? '' : ' lock'}" style="--mc:${color}" data-act="pick" data-id="${d.id}">
-    <span class="th">${thumbSVG(d)}</span>${open ? '' : '<span class="lk">🔒</span>'}
-    <span class="mn">${d.name}</span><span class="ml">${label}</span>
-    <span class="pips">${[1,2,3].map(l => `<i class="${r.best[l] >= 2 ? 'on' : ''}"></i>`).join('')}</span>
-  </button>`;
+function nodeHTML(d, u, x, y, next){
+  const r = peek(d.id), open = isOpen(d), done = r.done > 0;
+  const badge = !open ? '🔒' : mastered(d.id) ? '👑' : done ? '✅' : '';
+  return `<button class="nd ${!open ? 'lock' : done ? 'done' : 'open'}${next ? ' next' : ''}" style="left:${x}%;top:${y}%;--mc:${u.color}" data-act="pick" data-id="${d.id}">
+    <span class="th">${thumbSVG(d)}${badge ? `<span class="bd">${badge}</span>` : ''}</span><span class="mn">${d.name}</span>
+    <span class="pips">${[1,2,3].map(l => `<i class="${r.best[l] >= 2 ? 'on' : ''}"></i>`).join('')}</span></button>`;
+}
+/* Bir bölümün yol haritası: soldan sağa ilerler, ilk çizimden sonra ikiye dallanır */
+function unitHTML(u, nextId){
+  const cols = GRAPH[u.id], nc = cols.length, open = unitOpen(u), pos = {};
+  cols.forEach((C, c) => C.forEach((d, j) => { pos[d.id] = [nc === 1 ? 50 : 15 + c * 70 / (nc - 1), C.length === 1 ? 50 : j ? 74 : 26]; }));
+  const L = DRAWINGS.filter(d => d.u === u.id);
+  const lines = L.filter(d => PAR[d.id]).map(d => PAR[d.id].map(p => `<path class="${peek(p).done ? 'on' : ''}" d="M${pos[p][0]},${pos[p][1]}L${pos[d.id][0]},${pos[d.id][1]}"/>`).join('')).join('');
+  return `<div class="sect" style="--mc:${u.color}"><i>${u.icon}</i>${u.name}${open ? '' : `<small>🔒 ${doneCount()} / ${u.need} çizim</small>`}</div>
+    <div class="path${open ? '' : ' off'}"><svg class="pl" viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>
+      ${L.map(d => nodeHTML(d, u, pos[d.id][0], pos[d.id][1], d.id === nextId)).join('')}</div>`;
 }
 function renderHome(){
   const d = S.days[dayKey()] || {n:0}, goal = S.settings.dailyGoal, done = d.n || 0, tp = todaysPick();
-  const units = UNITS.map(u => `<div class="sect" style="--mc:${u.color}"><i>${u.icon}</i>${u.name}</div>
-    <div class="mods">${DRAWINGS.filter(x => x.u === u.id).map(x => cardHTML(x, u.color)).join('')}</div>`).join('');
+  const units = UNITS.map(u => unitHTML(u, tp.id)).join('');
   app.innerHTML = `<div class="wrap">
     <header class="top">
       <div class="hello">Merhaba <b>${esc(S.profile.name)}</b> 👋</div>
@@ -612,8 +898,26 @@ function renderIntro(){
       <div class="lvchips">${chips}</div>
       <button class="btn big" data-act="go" data-paper="0">✏️ Ekranda çiz</button>
       <button class="btn big ghost" data-act="go" data-paper="1">📄 Kağıda çiz</button>
+      <button class="btn big ghost" data-act="go" data-paper="2">🖌️ Sadece boya</button>
     </div></div>`;
   window.scrollTo(0, 0);
+}
+
+/* Karakterini kur: kaydırıcılarla yerleştirme, sonra o ayarla çizim */
+function renderBuilder(){
+  const d = DRW[Pick.id];
+  Pick.params = Pick.params || Object.fromEntries(Object.entries(BUILD).map(([k, v]) => [k, v[2]]));
+  app.innerHTML = `<div class="wrap narrow intro bld">
+    <div class="ptop"><button class="iconbtn" data-act="home" aria-label="Geri">✕</button><span></span></div>
+    <div class="card"><h1>Karakterini kur</h1>
+      <div class="bigprev" id="bprev"></div>
+      ${Object.entries(BUILD).map(([k, v]) => `<label class="sl"><span>${v[3]}</span><input type="range" data-k="${k}" min="${v[0]}" max="${v[1]}" value="${Pick.params[k]}"></label>`).join('')}
+      <button class="btn big" data-act="buildgo">✏️ Çizmeye başla</button>
+    </div></div>`;
+  const upd = () => { document.getElementById('bprev').innerHTML = thumbSVG({steps:d.make(Pick.params)}, true); };
+  app.querySelectorAll('input[type=range]').forEach(el => el.addEventListener('input', () => { Pick.params[el.dataset.k] = +el.value; upd(); }));
+  upd(); window.scrollTo(0, 0);
+  speak('Karakterini kur. Gözlerin, ağzın ve kulakların yerini sen ayarla.');
 }
 
 /* ---------- 6) Tuval ve ders ----------
@@ -649,7 +953,7 @@ function eachTarget(st, fn){
     c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = st.w;
     c.strokeStyle = c.fillStyle = st.erase ? '#000' : st.c;
     c.globalCompositeOperation = st.erase ? 'destination-out' : 'source-over';
-    fn(c);
+    if(st.clip){ c.save(); c.clip(st._clip || (st._clip = new Path2D(st.clip))); fn(c); c.restore(); } else fn(c);   // boyama bölgenin dışına taşmaz
     c.globalCompositeOperation = 'source-over';
   });
 }
@@ -673,6 +977,7 @@ function endDraw(st){
   });
 }
 function strokeFull(st){
+  if(st.fd){ eachTarget(st, c => c.fill(new Path2D(st.fd))); return; }
   if(st.d){ eachTarget(st, c => c.stroke(new Path2D(st.d))); return; }
   for(let i = 1; i < st.pts.length; i++) segDraw(st, i);
   endDraw(st);
@@ -689,19 +994,34 @@ function evPt(ev){
 const scoring = () => Lsn && Lsn.phase === 'steps' && !Lsn.paper;
 function canDraw(){ return Lsn && !Lsn.paper && (Lsn.phase === 'steps' || Lsn.phase === 'color' || Lsn.phase === 'free'); }
 function newStroke(p){
-  if(Lsn.phase === 'steps') return {layer:'ink', c:INK, w:INK_W, pts:[p], step:Lsn.step};
+  if(Lsn.phase === 'steps'){
+    if(Lsn.fill){   // boyama adımı: renk, dokunulan bölgeye göre kendiliğinden seçilir
+      const r = regionAt(p); if(r < 0) return null;
+      return {layer:'paint', c:Lsn.fill[r].c, w:BRUSH_W, pts:[p], step:Lsn.step, r, clip:Lsn.lvl < 3 ? Lsn.fill[r].d : null};
+    }
+    const st = Lsn.d.steps[Lsn.step];
+    return {layer:st.under ? 'paint' : 'ink', c:st.c || INK, w:st.w || INK_W, pts:[p], step:Lsn.step};
+  }
   const tag = Lsn.phase;
   if(Cv.tool === 'pen') return {layer:'ink', c:INK, w:INK_W, pts:[p], step:tag};
   if(Cv.tool === 'eraser') return {layer:Lsn.phase === 'free' ? 'both' : 'paint', erase:true, c:'#000', w:Cv.size * 1.3, pts:[p], step:tag};
   return {layer:'paint', c:Cv.color, w:Cv.size, pts:[p], step:tag};
 }
+function regionAt(p){
+  const F = Lsn.fill;
+  for(let r = F.length - 1; r >= 0; r--) if(hit2d.isPointInPath(F[r].P, p.x, p.y)) return r;
+  const lim = Lsn.lvl < 3 ? 30 : 45; let best = -1, bd = lim * lim;      // bölgenin hemen dışından başlandıysa en yakın bölge
+  for(const q of Lsn.smp){ const d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y); if(d < bd){ bd = d; best = q.r; } }
+  return best;
+}
 function onDown(ev){
   if(Cv.pid != null || !canDraw()) return;
   ev.preventDefault();
+  const p = evPt(ev), st = newStroke(p); if(!st) return;
   Cv.pid = ev.pointerId; try { Cv.el.setPointerCapture(ev.pointerId); } catch(e){}
   if(Lsn.adv){ clearTimeout(Lsn.adv); Lsn.adv = 0; }
   Lsn.demo = null;
-  const p = evPt(ev); Cv.cur = newStroke(p);
+  Cv.cur = scoreSt = st;
   if(scoring()) hitTest(p.x, p.y);
 }
 function onMove(ev){
@@ -717,14 +1037,28 @@ function onMove(ev){
 }
 function onUp(ev){
   if(ev.pointerId !== Cv.pid) return;
-  Cv.pid = null; const st = Cv.cur; Cv.cur = null; if(!st) return;
-  endDraw(st); Cv.strokes.push(st);
+  Cv.pid = null; let st = Cv.cur; Cv.cur = null; if(!st) return;
+  endDraw(st);
+  if(Lsn.phase === 'color' && Lsn.regs && Cv.tool === 'brush' && st.pts.every(q => Math.abs(q.x - st.pts[0].x) < 8 && Math.abs(q.y - st.pts[0].y) < 8)){   // dokunma: o bölgeyi doldur
+    const p = st.pts[0], g = [...Lsn.regs].reverse().find(r => hit2d.isPointInPath(r.P, p.x, p.y));
+    if(g){ st = {layer:'paint', c:Cv.color, w:1, fd:g.d, step:Lsn.phase, tap:true}; Cv.strokes.push(st); redrawLayers(); tone([660], .05); afterStroke(); return; }
+  }
+  Cv.strokes.push(st);
   afterStroke();
 }
 
 /* Puanlama: çizgi, kılavuz noktalarına yeterince yaklaşınca o noktalar "toplanır".
    kapsama = toplanan nokta oranı, isabet = çizilenin ne kadarının kılavuza yakın olduğu */
+let scoreSt = null;    // puanlanan çizgi
+function hitFill(x, y){
+  const L = Lsn, st = scoreSt; if(!st) return;
+  const rad = st.w / 2 + (L.lvl === 3 ? 12 : 2), r2 = rad * rad;
+  for(const q of L.smp){ if(q.hit || q.r !== st.r) continue; const dx = q.x - x, dy = q.y - y; if(dx * dx + dy * dy <= r2){ q.hit = true; L.hits++; } }
+  L.inkN++; L.inkOk++;
+}
+const doneAt = () => Lsn.fill ? (Lsn.lvl === 3 ? .7 : .85) : LEVELS[Lsn.lvl].done;
 function hitTest(x, y){
+  if(Lsn.fill) return hitFill(x, y);
   const L = Lsn, t2 = L.tol * L.tol, n2 = t2 * 2.56; let near = false;
   for(const q of L.smp){
     const dx = q.x - x, dy = q.y - y, d = dx * dx + dy * dy;
@@ -738,7 +1072,7 @@ function hitLine(a, b){
 }
 function rescore(){
   const L = Lsn; L.smp.forEach(q => { q.hit = false; }); L.hits = L.inkN = L.inkOk = 0;
-  Cv.strokes.filter(s => s.step === L.step).forEach(s => { hitTest(s.pts[0].x, s.pts[0].y); for(let i = 1; i < s.pts.length; i++) hitLine(s.pts[i - 1], s.pts[i]); });
+  Cv.strokes.filter(s => s.step === L.step && s.pts).forEach(s => { scoreSt = s; hitTest(s.pts[0].x, s.pts[0].y); for(let i = 1; i < s.pts.length; i++) hitLine(s.pts[i - 1], s.pts[i]); });
 }
 const cover = () => Lsn.smp.length ? Lsn.hits / Lsn.smp.length : 0;
 function stepScore(){ const prec = Lsn.inkN ? Lsn.inkOk / Lsn.inkN : 0; return cover() * (.4 + .6 * prec); }
@@ -756,11 +1090,27 @@ function frame(now){
     [100,200,300].forEach(v => { c.moveTo(v, 0); c.lineTo(v, BOX); c.moveTo(0, v); c.lineTo(BOX, v); }); c.stroke();
   }
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(Cv.paint, 0, 0);
-  if(L.phase === 'steps' && !L.paper && L.lvl < 3) drawGuide(c, now);
+  if(L.phase === 'steps' && (L.fill ? (L.paper || L.lvl < 3) : (!L.paper && L.lvl < 3))) drawGuide(c, now);
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(Cv.ink, 0, 0);
   if(L.demo) drawDemo(c, now);
 }
+/* Boyama adımı: boyanacak bölge soluk renkle ve kesik çizgiyle gösterilir */
+function drawFillGuide(c, now){
+  const L = Lsn; c.setTransform(Cv.k, 0, 0, Cv.k, 0, 0);
+  L.fill.forEach(g => {
+    c.globalAlpha = L.paper ? .75 : .25; c.fillStyle = g.c; c.fill(g.P); c.globalAlpha = 1;
+    c.setLineDash([7, 7]); c.strokeStyle = '#64748B'; c.lineWidth = 2.5; c.stroke(g.P); c.setLineDash([]);
+  });
+  if(L.paper) return;
+  const first = L.smp.find(q => !q.hit);
+  if(first){
+    const r = 11 + 3 * Math.sin(now / 180);
+    c.beginPath(); c.arc(first.x, first.y, r, 0, 7); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill();
+    c.beginPath(); c.arc(first.x, first.y, 6, 0, 7); c.fillStyle = L.fill[first.r].c; c.fill(); c.lineWidth = 2; c.strokeStyle = '#64748B'; c.stroke();
+  }
+}
 function drawGuide(c, now){
+  if(Lsn.fill) return drawFillGuide(c, now);
   const L = Lsn, stride = L.lvl === 1 ? 1 : 4, rad = L.lvl === 1 ? 2.6 : 3.6; let first = null;
   c.setTransform(Cv.k, 0, 0, Cv.k, 0, 0); c.fillStyle = '#6DBEF5';
   for(const q of L.smp){
@@ -776,6 +1126,7 @@ function drawGuide(c, now){
 }
 /* Gösterim: turuncu bir kalem adımı çizerek gösterir */
 function startDemo(repeat){
+  if(Lsn.fill){ Lsn.demo = null; return; }
   const segs = Lsn.d.steps[Lsn.step].p.map(p => { const s = samplePath(p); return {pts:s.pts, dur:Math.min(2400, Math.max(450, s.len / 260 * 1000))}; });
   Lsn.demo = {t0:performance.now() + 250, segs, repeat};
 }
@@ -798,10 +1149,10 @@ function drawDemo(c, now){
 }
 
 /* --- Ders akışı --- */
-function startLesson(id, lvl, paper){
-  const d = DRW[id];
+function startLesson(id, lvl, paper, steps){
+  const d = steps ? Object.assign({}, DRW[id], {steps}) : DRW[id];
   Lsn = {d, lvl, paper, phase:'steps', step:0, scores:[], xp:0, t0:Date.now(), grid:!paper && lvl === 3, tol:LEVELS[lvl].tol,
-         smp:[], hits:0, inkN:0, inkOk:0, demo:null, adv:0, full:false};
+         smp:[], hits:0, inkN:0, inkOk:0, demo:null, adv:0, full:false, fill:null};
   Cv.strokes = []; Cv.tool = 'brush'; Cv.color = PALETTE[0]; Cv.size = SIZES[1];
   pushNav(); renderDraw(); stepBegin();
 }
@@ -815,7 +1166,7 @@ function leaveLesson(){ if(Lsn && Lsn.adv) clearTimeout(Lsn.adv); Lsn = null; Cv
 function renderDraw(){
   const L = Lsn;
   const head = L.free ? '<div class="dtitle">🎨 Serbest Çizim</div>'
-    : `<div class="bar"><i id="bar"></i></div><span class="mtag" style="background:${UNIT[L.d.u].color}">${L.paper ? '📄 Kağıtta' : 'Seviye ' + L.lvl}</span>`;
+    : `<div class="bar"><i id="bar"></i></div><span class="mtag" style="background:${UNIT[L.d.u].color}">${L.colorOnly ? '🖌️ Boyama' : L.paper ? '📄 Kağıtta' : 'Seviye ' + L.lvl}</span>`;
   app.innerHTML = `<div class="draw">
     <div class="lhead"><button class="iconbtn" data-act="quit" aria-label="Çık">✕</button>${head}</div>
     ${L.free ? '' : `<div class="hintrow"><div class="ref${L.lvl === 3 || L.paper ? ' big' : ''}" id="ref"></div>
@@ -829,10 +1180,10 @@ function renderTools(){
   const L = Lsn, el = document.getElementById('tools'); if(!el) return;
   if(L.phase === 'steps'){
     el.innerHTML = L.paper
-      ? `<div class="trow"><button class="tb" data-act="demo" aria-label="Tekrar göster">👁️</button><span class="sp"></span>
+      ? `<div class="trow"><button class="tb" data-act="demo" aria-label="Tekrar göster">👁️</button><span class="chips" id="chips"></span><span class="sp"></span>
            <button class="btn" data-act="next">Çizdim ▶</button></div>`
       : `<div class="trow"><button class="tb" data-act="undo" aria-label="Geri al">↩️</button><button class="tb" data-act="demo" aria-label="Tekrar göster">👁️</button>
-           <span class="sp"></span><button class="btn" id="nextBtn" data-act="next" disabled>Devam ▶</button></div>`;
+           <span class="chips" id="chips"></span><span class="sp"></span><button class="btn" id="nextBtn" data-act="next" disabled>Devam ▶</button></div>`;
   } else {
     const sw = PALETTE.map(c => `<button class="sw${Cv.tool === 'brush' && Cv.color === c ? ' on' : ''}" style="background:${c}" data-act="color" data-c="${c}" aria-label="Renk"></button>`).join('');
     el.innerHTML = `<div class="pal">${sw}</div>
@@ -853,9 +1204,15 @@ function setBar(){ const b = document.getElementById('bar'); if(b) b.style.width
 function stepBegin(){
   const L = Lsn, st = L.d.steps[L.step];
   L.smp = []; L.hits = L.inkN = L.inkOk = 0; L.full = false;
-  st.p.forEach(p => { const pts = samplePath(p).pts; pts.forEach((q, i) => L.smp.push({x:q.x, y:q.y, i, end:i === pts.length - 1, hit:false})); });
+  L.fill = st.f ? st.f.map(([d, c]) => ({d, c, P:new Path2D(d)})) : null;
+  if(L.fill) L.fill.forEach((g, r) => fillSamples(g.d).forEach(q => L.smp.push({x:q.x, y:q.y, r, hit:false})));
+  else st.p.forEach(p => { const pts = samplePath(p).pts; pts.forEach((q, i) => L.smp.push({x:q.x, y:q.y, i, end:i === pts.length - 1, hit:false})); });
   const ref = document.getElementById('ref'); if(ref) ref.innerHTML = refSVG(L.d, L.step, L.grid);
-  setBar(); setHint(st.t, true); updNext();
+  const h = document.getElementById('hint'); if(h) h.innerHTML = `<b class="stg">${STAGE[st.k || (st.f ? 'renk' : 'cizgi')]}</b>${esc(st.t)}`;
+  L.hint = st.t; speak(st.t);
+  const ch = document.getElementById('chips');
+  if(ch) ch.innerHTML = (L.fill ? [...new Set(L.fill.map(g => g.c))] : st.c ? [st.c] : []).map(c => `<i class="chip" style="background:${c}"></i>`).join('');
+  setBar(); updNext();
   startDemo(L.paper);
 }
 function updNext(){
@@ -865,23 +1222,48 @@ function updNext(){
 }
 function afterStroke(){
   const L = Lsn; if(!scoring()) return;
-  if(!L.full && cover() >= LEVELS[L.lvl].done){ L.full = true; tone([880, 1175], .09); }
+  if(!L.full && cover() >= doneAt()){ L.full = true; tone([880, 1175], .09); }
   updNext();
   if(L.full && S.settings.autoNext) L.adv = setTimeout(() => { L.adv = 0; if(Lsn === L && Cv.pid == null) stepDone(); }, 700);
+}
+/* Boyama: çizgiler hazır gelir, çocuk yalnızca boyar. Puan verilmez, resim galeriye kaydedilir */
+const regsOf = d => d.steps.flatMap(s => s.f ? s.f.map(([p]) => ({d:p, P:new Path2D(p)})) : []);
+const COLOR_HINT = L => L.regs.length ? 'İstediğin renklerle boya. Bir bölüme dokunursan orası boyanır.' : 'İstediğin renklerle boya.';
+function startColoring(id, steps){
+  const d = steps ? Object.assign({}, DRW[id], {steps}) : DRW[id];
+  Lsn = {d, lvl:1, paper:false, colorOnly:true, phase:'color', step:d.steps.length, scores:[], xp:0, t0:Date.now(), grid:false, tol:0,
+         smp:[], hits:0, inkN:0, inkOk:0, demo:null, adv:0, full:false, fill:null, regs:regsOf(d)};
+  Cv.strokes = []; Cv.tool = 'brush'; Cv.color = PALETTE[0]; Cv.size = SIZES[1];
+  d.steps.forEach((st, i) => { if(!st.p || st.under) return;
+    const thick = st.c && st.w >= 16;      // kalın renkli çizgiler açık gri gelir, çocuk üstünü boyar
+    st.p.forEach(p => Cv.strokes.push({layer:thick ? 'paint' : 'ink', c:thick ? '#E5E7EB' : st.c || INK, w:st.w || INK_W, d:p, step:i})); });
+  pushNav(); renderDraw();
+  const ref = document.getElementById('ref'); if(ref) ref.innerHTML = thumbSVG(d);
+  setBar(); setHint(COLOR_HINT(Lsn), true);
+}
+function finishColoring(){
+  if(!Cv.strokes.some(s => s.pts || s.tap)){ speak('Önce biraz boya.'); return; }
+  const day = dayRec(dayKey()); day.ms += Date.now() - Lsn.t0; day.free = (day.free || 0) + 1;
+  G.push({t:Date.now(), id:Lsn.d.id, name:Lsn.d.name + ' (boyama)', img:exportImg()}); saveGal(); bumpStreak(); save();
+  tone([523, 659, 784, 1047], .13); leaveLesson(); renderGallery('Resmin galeriye kaydedildi ✓');
 }
 function stepDone(){
   const L = Lsn; if(!L || L.phase !== 'steps') return;
   if(L.adv){ clearTimeout(L.adv); L.adv = 0; }
-  if(L.paper){ L.d.steps[L.step].p.forEach(p => { const s = {layer:'ink', c:INK, w:INK_W, d:p, step:L.step}; Cv.strokes.push(s); strokeFull(s); }); }
+  if(L.paper){
+    const st = L.d.steps[L.step], put = s => { Cv.strokes.push(s); strokeFull(s); };
+    if(st.f) st.f.forEach(([d, c]) => put({layer:'paint', c, w:1, fd:d, step:L.step}));
+    else st.p.forEach(p => put({layer:st.under ? 'paint' : 'ink', c:st.c || INK, w:st.w || INK_W, d:p, step:L.step}));
+  }
   else L.scores.push(stepScore());
   S.xp += 10; L.xp += 10; L.demo = null;
   tone([523, 659, 784], .1);
   if(L.step + 1 < L.d.steps.length){ L.step++; stepBegin(); return; }
   L.step = L.d.steps.length; setBar();
   if(!L.paper && S.settings.coloring){
-    L.phase = 'color'; L.grid = false; Cv.tool = 'brush';
+    L.phase = 'color'; L.grid = false; Cv.tool = 'brush'; L.regs = regsOf(L.d);
     const ref = document.getElementById('ref'); if(ref){ ref.classList.remove('big'); ref.innerHTML = thumbSVG(L.d); }
-    renderTools(); setHint('Çizim bitti! Şimdi istediğin renklerle boya.', true);
+    renderTools(); setHint('Çizim bitti! ' + COLOR_HINT(L), true);
   } else finishLesson();
 }
 /* Bitmiş resmi (beyaz zemin + boya + kalem) küçük bir resim dosyasına çevirir */
@@ -894,14 +1276,15 @@ function finishLesson(){
   const L = Lsn, d = L.d, lv = LEVELS[L.lvl], ms = Date.now() - L.t0;
   const sc = L.paper ? null : L.scores.reduce((a, b) => a + b, 0) / Math.max(1, L.scores.length);
   const stars = L.paper ? 0 : sc >= lv.s3 ? 3 : sc >= lv.s2 ? 2 : 1;
-  const nx = nextInUnit(d), nxWasOpen = nx ? isOpen(nx) : true, r = recOf(d.id), news = [];
+  const wasOpen = new Set(DRAWINGS.filter(isOpen).map(x => x.id)), r = recOf(d.id), news = [];
   r.n++; r.done++; r.last = Date.now();
   if(!L.paper){
     if(stars > r.best[L.lvl]){ S.stars += stars - r.best[L.lvl]; r.best[L.lvl] = stars; }
     if(stars >= 2 && L.lvl === r.lvl && r.lvl < MAX_LEVEL){ r.lvl++; news.push('🎉 Yeni seviye açıldı: ' + LEVELS[r.lvl].name); }
     if(stars >= 2 && L.lvl === MAX_LEVEL) news.push('👑 Bu çizimin ustası oldun!');
   }
-  if(nx && !nxWasOpen) news.push('🔓 Yeni çizim açıldı: ' + nx.name);
+  const opened = DRAWINGS.filter(x => isOpen(x) && !wasOpen.has(x.id));
+  if(opened.length) news.push('🔓 Yeni çizim açıldı: ' + opened.slice(0, 3).map(x => x.name).join(', '));
   const day = dayRec(dayKey()); day.n++; day.ms += ms; if(sc != null){ day.sc += Math.round(sc * 100); day.scn++; }
   S.log.push({t:Date.now(), id:d.id, l:L.lvl, p:L.paper ? 1 : 0, sc:sc == null ? null : Math.round(sc * 100), st:stars, ms});
   if(S.log.length > 3000) S.log.splice(0, S.log.length - 3000);
@@ -1042,7 +1425,8 @@ function renderParent(msg){
       <tbody>${rows}</tbody></table></div>
       <p class="hint">${advice}</p>
       <p class="hint">Her çizimin üç seviyesi var: <b>1 · İzinden git</b> (noktalı kılavuzun üstünden), <b>2 · Noktaları birleştir</b> (seyrek noktalar), <b>3 · Bakarak çiz</b> (kılavuz yok; yandaki örneğe ve kareli zemine bakarak). Bir seviyede 2 yıldız alınca sonraki seviye açılır. − / + ile açık seviyeyi elle değiştirebilirsiniz.
-        İsabet, çizginin kılavuza ne kadar yakın gittiğini gösterir; çocuğa yüzde olarak gösterilmez, yalnızca yıldız görür. Kağıtta çizilenler ölçülemez.</p></div>
+        İsabet, çizginin kılavuza ne kadar yakın gittiğini gösterir; çocuğa yüzde olarak gösterilmez, yalnızca yıldız görür. Kağıtta çizilenler ölçülemez.
+        Bölümler, yeterince çizim bitince sırayla açılır ve her bölümün içinde yol ikiye dallanır. İleri bölümlerde renk, ışık–gölge, doku ve 3 boyutlu çizim adımları gelir; boyama adımlarında renk kendiliğinden seçilir ve ilk iki seviyede boya çizginin dışına taşmaz. “Sadece boya” seçilirse çizgiler hazır gelir, çocuk yalnızca boyar; puan verilmez, resim galeriye kaydedilir.</p></div>
 
     <div class="card"><h2>Son çizimler</h2>${recent ? `<div class="tw"><table class="tbl"><thead><tr><th>Zaman</th><th>Çizim</th><th>Nasıl</th><th>İsabet</th><th>Yıldız</th><th>Süre</th></tr></thead><tbody>${recent}</tbody></table></div>` : '<p class="hint">Henüz bitirilen çizim yok.</p>'}</div>
 
@@ -1147,11 +1531,23 @@ const ACT = {
   },
   pick(el){
     const d = DRW[el.dataset.id]; if(!d) return;
-    if(!isOpen(d)){ tone([220, 196], .1, 'triangle'); speak('Önce bir önceki resmi çiz.'); return; }
+    if(!isOpen(d)){
+      const u = UNIT[d.u]; tone([220, 196], .1, 'triangle');
+      speak(unitOpen(u) ? 'Önce yoldaki bir önceki resmi çiz.' : `Bu bölüm, ${u.need} çizim bitince açılacak.`); return;
+    }
     Pick = {id:d.id, lvl:peek(d.id).lvl}; pushNav(); renderIntro();
   },
   picklvl(el){ const l = +el.dataset.l; if(Pick && l <= peek(Pick.id).lvl){ Pick.lvl = l; renderIntro(); } },
-  go(el){ if(Pick) startLesson(Pick.id, Pick.lvl, el.dataset.paper === '1'); },
+  go(el){
+    if(!Pick) return;
+    Pick.paper = el.dataset.paper === '1'; Pick.color = el.dataset.paper === '2';
+    if(DRW[Pick.id].make) renderBuilder(); else if(Pick.color) startColoring(Pick.id); else startLesson(Pick.id, Pick.lvl, Pick.paper);
+  },
+  buildgo(){
+    if(!Pick || !DRW[Pick.id].make) return;
+    const steps = DRW[Pick.id].make(Pick.params);
+    if(Pick.color) startColoring(Pick.id, steps); else startLesson(Pick.id, Pick.lvl, Pick.paper, steps);
+  },
   free(){ startFree(); },
   gallery(){ renderGallery(); },
   next(){ if(Lsn && Lsn.phase === 'steps' && (Lsn.paper || Cv.strokes.some(s => s.step === Lsn.step))) stepDone(); },
@@ -1159,9 +1555,9 @@ const ACT = {
   undo(){
     if(!Lsn) return;
     const tag = Lsn.phase === 'steps' ? Lsn.step : Lsn.phase;
-    for(let i = Cv.strokes.length - 1; i >= 0; i--) if(Cv.strokes[i].step === tag && !Cv.strokes[i].d){ Cv.strokes.splice(i, 1); break; }
+    for(let i = Cv.strokes.length - 1; i >= 0; i--) if(Cv.strokes[i].step === tag && (Cv.strokes[i].pts || Cv.strokes[i].tap)){ Cv.strokes.splice(i, 1); break; }
     redrawLayers();
-    if(scoring()){ if(Lsn.adv){ clearTimeout(Lsn.adv); Lsn.adv = 0; } rescore(); Lsn.full = cover() >= LEVELS[Lsn.lvl].done; updNext(); }
+    if(scoring()){ if(Lsn.adv){ clearTimeout(Lsn.adv); Lsn.adv = 0; } rescore(); Lsn.full = cover() >= doneAt(); updNext(); }
   },
   clear(){ if(Lsn && Lsn.free && Cv.strokes.length && confirm('Bütün resim silinsin mi?')){ Cv.strokes = []; redrawLayers(); } },
   color(el){ Cv.color = el.dataset.c; Cv.tool = 'brush'; renderTools(); },
@@ -1169,7 +1565,7 @@ const ACT = {
   size(el){ Cv.size = +el.dataset.s; if(Cv.tool === 'pen') Cv.tool = 'brush'; renderTools(); },
   finish(){
     if(!Lsn) return;
-    if(Lsn.phase === 'color') return finishLesson();
+    if(Lsn.phase === 'color') return Lsn.colorOnly ? finishColoring() : finishLesson();
     if(Lsn.phase !== 'free') return;
     if(!Cv.strokes.length){ speak('Önce bir şeyler çiz.'); return; }
     const day = dayRec(dayKey()); day.ms += Date.now() - Lsn.t0; day.free = (day.free || 0) + 1;
